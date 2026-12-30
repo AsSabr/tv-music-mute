@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV MusicMute</string>
+    <string name="app_subtitle">Подавление музыки на Android и Google TV</string>
+
+    <string name="notif_channel_service">Фоновый мониторинг звука</string>
+    <string name="notif_channel_service_desc">Работа перехвата и подавления музыки в реальном времени</string>
+    <string name="notif_channel_alerts">Уведомления и напоминания</string>
+    <string name="notif_channel_alerts_desc">Напоминания после перезагрузки ТВ</string>
+    <string name="boot_reminder_text">Нажмите, чтобы снова включить мониторинг музыки после перезагрузки ТВ</string>
+
+    <string name="action_start">Включить мониторинг</string>
+    <string name="action_stop">Остановить</string>
+    <string name="action_pause">Пауза</string>
+    <string name="action_resume">Продолжить</string>
+    <string name="action_apps">Медиа-приложения</string>
+    <string name="action_settings">Настройки</string>
+    <string name="action_back">Назад</string>
+    <string name="action_test_lan">Проверить связь с ПК</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_reset">Сбросить</string>
+
+    <string name="status_idle">Остановлено — нажмите «Включить мониторинг»</string>
+    <string name="status_starting">Запуск захвата звука…</string>
+    <string name="status_monitoring">Мониторинг активен (ожидание музыки)</string>
+    <string name="status_paused">На паузе — звук идёт без обработки</string>
+    <string name="status_music_muted">Музыка обнаружена — звук заглушён</string>
+    <string name="status_music_ducked">Музыка обнаружена — приглушено до %1$d%%</string>
+    <string name="status_isolating_local">Изоляция речи (локально на ТВ)</string>
+    <string name="status_isolating_lan">ИИ-разделение через ПК-сервер</string>
+    <string name="status_lan_connecting">Подключение к ПК-серверу…</string>
+    <string name="status_drm_warning">Идёт воспроизведение, но звук скрыт приложением (DRM или запрет захвата)</string>
+
+    <string name="error_projection_denied">Доступ к захвату звука не выдан</string>
+    <string name="error_projection_failed">Не удалось запустить захват экрана/звука</string>
+    <string name="error_audio_record_failed">ТВ не дал создать поток AudioPlaybackCapture</string>
+
+    <string name="mode_section_title">Режим обработки</string>
+    <string name="mode_smart_duck_title">1. Умное приглушение</string>
+    <string name="mode_smart_duck_desc">Быстро и без задержки. Глушит или снижает громкость при музыке.</string>
+    <string name="mode_local_isolate_title">2. Вырезание музыки (ТВ)</string>
+    <string name="mode_local_isolate_desc">Локальная изоляция речи (Mid/Side + фильтр) через отдельный канал.</string>
+    <string name="mode_lan_companion_title">3. ПК-сервер (ИИ / Wi-Fi)</string>
+    <string name="mode_lan_companion_desc">Demucs / MDX-Net на ПК: убирает музыку, сохраняя голос и эффекты.</string>
+
+    <string name="meters_title">Анализ аудио в реальном времени</string>
+    <string name="meter_music">Музыка</string>
+    <string name="meter_speech">Речь</string>
+    <string name="meter_sfx">Эффекты / шум</string>
+    <string name="meter_level">Уровень: %1$.0f дБ</string>
+
+    <string name="apps_title">Медиа-приложения на ТВ</string>
+    <string name="apps_mode_all">Мониторить ВСЕ приложения (кроме снятых)</string>
+    <string name="apps_mode_selected">Мониторить ТОЛЬКО отмеченные</string>
+    <string name="apps_hint">Внимание: приложения с DRM (Netflix, Кинопоиск, Disney+ и др.) обычно блокируют захват звука на уровне Android.</string>
+    <string name="compat_allowed">Обычно поддерживается</string>
+    <string name="compat_drm">Возможен блок DRM</string>
+    <string name="compat_unknown">Не проверено</string>
+
+    <string name="settings_title">Настройки обработки</string>
+    <string name="pref_music_threshold">Чувствительность к музыке (порог): %1$d%%</string>
+    <string name="pref_speech_threshold">Порог распознавания речи: %1$d%%</string>
+    <string name="pref_duck_volume">Громкость при музыке (0%% = mute): %1$d%%</string>
+    <string name="pref_isolation_strength">Сила вырезания музыки (Режим 2/3): %1$d%%</string>
+    <string name="pref_attack_ms">Задержка срабатывания: %1$d мс</string>
+    <string name="pref_release_ms">Задержка возврата звука: %1$d мс</string>
+    <string name="pref_speech_overlap">Если речь идёт поверх музыки:</string>
+    <string name="overlap_keep_loud">Не глушить (приоритет речи)</string>
+    <string name="overlap_soft_duck">Слегка приглушить</string>
+    <string name="overlap_always_mute">Всё равно глушить/приглушать</string>
+    <string name="pref_output_stream">Аудиоканал вывода для Режимов 2 и 3:</string>
+    <string name="stream_accessibility">Доступность (Accessibility)</string>
+    <string name="stream_alarm">Будильник (Alarm)</string>
+    <string name="stream_voice">Голосовая связь (Voice)</string>
+    <string name="pref_lan_section">Режим 3 — ПК-компаньон (Wi-Fi)</string>
+    <string name="pref_lan_url_hint">ws://192.168.1.100:8765/ws</string>
+    <string name="pref_lan_fallback">Автопереход на локальный режим, если ПК выключен</string>
+    <string name="pref_boot_reminder">Напоминать после перезагрузки ТВ</string>
+    <string name="settings_saved">Настройки сохранены</string>
+    <string name="settings_reset_done">Настройки сброшены по умолчанию</string>
+</resources>
