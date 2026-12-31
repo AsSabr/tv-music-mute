@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.tvmusicmute.app.R
+import com.tvmusicmute.app.audio.AudioOutputPlayer
 import com.tvmusicmute.app.audio.LanCompanionClient
 import com.tvmusicmute.app.data.AppSettings
 import com.tvmusicmute.app.data.OutputStreamType
@@ -31,6 +32,19 @@ class SettingsActivity : AppCompatActivity() {
             populateUi(settingsStore.current)
             Toast.makeText(this, getString(R.string.settings_reset_done), Toast.LENGTH_SHORT).show()
         }
+        binding.btnTestOutputSettings.setOnClickListener {
+            val stream = when {
+                binding.rbStreamAlarm.isChecked -> OutputStreamType.ALARM
+                binding.rbStreamVoice.isChecked -> OutputStreamType.VOICE
+                else -> OutputStreamType.ACCESSIBILITY
+            }
+            AudioOutputPlayer.playTestChime(this, stream) { msg ->
+                runOnUiThread {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         binding.btnSave.setOnClickListener {
             saveFromUi()
             Toast.makeText(this, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
@@ -73,8 +87,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun populateUi(s: AppSettings) {
-        binding.sbMusicThreshold.progress = ((s.musicThreshold * 100f).toInt() - 25).coerceIn(0, 65)
-        binding.sbSpeechThreshold.progress = ((s.speechThreshold * 100f).toInt() - 20).coerceIn(0, 65)
+        binding.sbMusicThreshold.progress = ((s.musicThreshold * 100f).toInt() - 15).coerceIn(0, 70)
+        binding.sbSpeechThreshold.progress = ((s.speechThreshold * 100f).toInt() - 15).coerceIn(0, 70)
         binding.sbDuckVolume.progress = s.duckVolumePercent.coerceIn(0, 50)
         binding.sbIsolationStrength.progress = ((s.isolationStrength * 100f).toInt() - 30).coerceIn(0, 70)
         binding.sbAttackMs.progress = (s.attackMs - 100).coerceIn(0, 1400)
@@ -100,8 +114,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun refreshLabels() {
-        val musicPct = binding.sbMusicThreshold.progress + 25
-        val speechPct = binding.sbSpeechThreshold.progress + 20
+        val musicPct = binding.sbMusicThreshold.progress + 15
+        val speechPct = binding.sbSpeechThreshold.progress + 15
         val duckPct = binding.sbDuckVolume.progress
         val isoPct = binding.sbIsolationStrength.progress + 30
         val attackMs = binding.sbAttackMs.progress + 100
@@ -116,8 +130,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveFromUi() {
-        val musicThr = (binding.sbMusicThreshold.progress + 25) / 100f
-        val speechThr = (binding.sbSpeechThreshold.progress + 20) / 100f
+        val musicThr = (binding.sbMusicThreshold.progress + 15) / 100f
+        val speechThr = (binding.sbSpeechThreshold.progress + 15) / 100f
         val duckPct = binding.sbDuckVolume.progress
         val isoStrength = (binding.sbIsolationStrength.progress + 30) / 100f
         val attackMs = binding.sbAttackMs.progress + 100

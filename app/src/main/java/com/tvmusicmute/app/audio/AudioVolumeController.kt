@@ -23,6 +23,12 @@ class AudioVolumeController(context: Context) {
 
     fun isCurrentlySuppressed(): Boolean = isDuckedOrMuted
 
+    fun getMusicVolume(): Int = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+
+    fun getMaxMusicVolume(): Int = maxVolume
+
+    fun isVolumeFixed(): Boolean = audioManager.isVolumeFixed
+
     fun syncUserVolumeIfIdle() {
         if (!isDuckedOrMuted) {
             val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -41,8 +47,10 @@ class AudioVolumeController(context: Context) {
 
     /**
      * Suppresses STREAM_MUSIC to [targetPercent] (0 = full mute, 10..50 = ducked %).
+     * When [preferStreamZero] is true (Modes 2 & 3), prefers setStreamVolume(0) over ADJUST_MUTE
+     * because ADJUST_MUTE can trigger global mute across Accessibility/Alarm streams on some Android TVs.
      */
-    fun applySuppression(targetPercent: Int) {
+    fun applySuppression(targetPercent: Int, preferStreamZero: Boolean = false) {
         if (!isDuckedOrMuted) {
             val cur = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             if (cur > 0) {
@@ -58,7 +66,7 @@ class AudioVolumeController(context: Context) {
         }
 
         if (targetVol == 0) {
-            setStreamVolumeSafe(0, allowMuteFlag = true)
+            setStreamVolumeSafe(0, allowMuteFlag = !preferStreamZero)
         } else {
             if (usedMuteFlag) {
                 unmuteFlagSafe()

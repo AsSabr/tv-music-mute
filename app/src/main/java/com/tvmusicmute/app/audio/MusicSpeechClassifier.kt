@@ -16,6 +16,7 @@ data class ClassificationResult(
     val sfxProbability: Float,
     val rmsDb: Float,
     val stereoWidth: Float,
+    val peakAbs: Int,
     val isSilent: Boolean
 )
 
@@ -65,7 +66,7 @@ class MusicSpeechClassifier(sampleRate: Int) {
 
     fun analyzeStereoPcm16(pcm: ShortArray, frames: Int): ClassificationResult {
         if (frames <= 0) {
-            return ClassificationResult(0f, 0f, 0f, -60f, 0f, true)
+            return ClassificationResult(0f, 0f, 0f, -60f, 0f, 0, true)
         }
 
         // Compute RMS and stereo width over whole chunk
@@ -96,8 +97,8 @@ class MusicSpeechClassifier(sampleRate: Int) {
 
         val stereoWidth = ((sideRms / (midRms + 1e-5))).toFloat().coerceIn(0f, 2f)
 
-        // Silence gate
-        if (totalRms < 0.0025 || peakAbs < 80) {
+        // Silence gate (calibrated low enough for quiet YouTube/TV dialogue)
+        if (totalRms < 0.0010 || peakAbs < 32) {
             smoothedMusic *= 0.80f
             smoothedSpeech *= 0.75f
             smoothedSfx *= 0.75f
@@ -107,6 +108,7 @@ class MusicSpeechClassifier(sampleRate: Int) {
                 sfxProbability = smoothedSfx,
                 rmsDb = smoothedDb,
                 stereoWidth = stereoWidth,
+                peakAbs = peakAbs,
                 isSilent = true
             )
         }
@@ -163,13 +165,14 @@ class MusicSpeechClassifier(sampleRate: Int) {
         }
         hasPrevMag = true
 
-        // Local tonal peak prominence (harmonic music creates strong sharp peaks)
+        // Local tonal peak prominence (volume-invariant relative to chunk average magnitude)
+        val avgMagThreshold = (if (flatCount > 0) (magSum / flatCount).toFloat() else 0f) * 0.65f
         for (b in 3 until half - 3) {
             val freq = b * binHz
             if (freq in 120f..5500f) {
                 val m = mag[b]
                 val avgNeighbors = (mag[b - 2] + mag[b - 1] + mag[b + 1] + mag[b + 2]) * 0.25f
-                if (m > avgNeighbors * 1.9f && m > 0.02f) {
+                if (m > avgNeighbors * 1.65f && m > avgMagThreshold) {
                     tonalPeakEnergy += (m * m).toDouble()
                 }
             }
@@ -203,22 +206,29 @@ class MusicSpeechClassifier(sampleRate: Int) {
         envVar /= max(1, envCount)
         val envModulation = (sqrt(envVar) / (envMean + 1e-4f)).coerceIn(0f, 2f)
 
-        // Heuristic scoring calibrated for typical TV/YouTube/movie mixes
-        val wideMusicScore = ((stereoWidth - 0.14f) / 0.48f).coerceIn(0f, 1f)
-        val bassMusicScore = ((bassRatio - 0.14f) / 0.35f).coerceIn(0f, 1f)
-        val tonalMusicScore = ((tonalRatio - 0.12f) / 0.40f).coerceIn(0f, 1f)
-        val lowFlatnessScore = ((0.42f - flatness) / 0.34f).coerceIn(0f, 1f)
-        val sustainedScore = ((0.65f - envModulation) / 0.50f).coerceIn(0f, 1f)
-        val shimmerScore = ((highRatio - 0.08f) / 0.25f).coerceIn(0f, 1f)
+        // Heuristic scoring calibrated for typical TV/YouTube/movie mixes (mono + stereo safe)
+        val wideMusicScore = ((stereoWidth - 0.10f) / 0.42f).coerceIn(0f, 1f)
+        val bassMusicScore = ((bassRatio - 0.10f) / 0.30f).coerceIn(0f, 1f)
+        val tonalMusicScore = ((tonalRatio - 0.08f) / 0.36f).coerceIn(0f, 1f)
+        val lowFlatnessScore = ((0.46f - flatness) / 0.34f).coerceIn(0f, 1f)
+        val sustainedScore = ((0.72f - envModulation) / 0.52f).coerceIn(0f, 1f)
+        val shimmerScore = ((highRatio - 0.06f) / 0.22f).coerceIn(0f, 1f)
 
-        val rawMusic = (
-            0.29f * wideMusicScore +
-                0.22f * tonalMusicScore +
+        val rawMusic = if (stereoWidth < 0.12f) {
+            // Mono / narrow-stereo fallback: don't punish lack of Side energy
+            (0.32f * tonalMusicScore +
+                0.26f * bassMusicScore +
+                0.20f * lowFlatnessScore +
+                0.14f * sustainedScore +
+                0.08f * shimmerScore).coerceIn(0f, 1f)
+        } else {
+            (0.28f * wideMusicScore +
+                0.24f * tonalMusicScore +
                 0.18f * bassMusicScore +
                 0.14f * lowFlatnessScore +
                 0.10f * sustainedScore +
-                0.07f * shimmerScore
-            ).coerceIn(0f, 1f)
+                0.06f * shimmerScore).coerceIn(0f, 1f)
+        }
 
         val centeredScore = ((0.38f - stereoWidth) / 0.32f).coerceIn(0f, 1f)
         val vocalBandScore = ((vocalRatio - 0.25f) / 0.52f).coerceIn(0f, 1f)
@@ -249,6 +259,7 @@ class MusicSpeechClassifier(sampleRate: Int) {
             sfxProbability = smoothedSfx.coerceIn(0f, 1f),
             rmsDb = smoothedDb,
             stereoWidth = stereoWidth,
+            peakAbs = peakAbs,
             isSilent = false
         )
     }

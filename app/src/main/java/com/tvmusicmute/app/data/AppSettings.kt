@@ -39,8 +39,8 @@ enum class SpeechOverlapBehavior(val id: Int) {
 
 data class AppSettings(
     val mode: ProcessingMode = ProcessingMode.SMART_DUCK,
-    val musicThreshold: Float = 0.55f,          // 0.25 .. 0.90
-    val speechThreshold: Float = 0.45f,         // 0.20 .. 0.85
+    val musicThreshold: Float = 0.45f,          // 0.15 .. 0.85
+    val speechThreshold: Float = 0.40f,         // 0.15 .. 0.85
     val duckVolumePercent: Int = 0,             // 0 = full mute, 10..50 = duck to %
     val attackMs: Int = 250,                    // delay before muting/ducking
     val releaseMs: Int = 1100,                  // delay before restoring volume
@@ -53,7 +53,8 @@ data class AppSettings(
     val monitorAllApps: Boolean = true,
     val excludedPackages: Set<String> = emptySet(),
     val selectedPackages: Set<String> = emptySet(),
-    val bootReminderEnabled: Boolean = true
+    val bootReminderEnabled: Boolean = true,
+    val overlayHudEnabled: Boolean = true
 )
 
 class SettingsStore(context: Context) {
@@ -81,8 +82,8 @@ class SettingsStore(context: Context) {
     private fun readFromPrefs(): AppSettings {
         return AppSettings(
             mode = ProcessingMode.fromId(prefs.getInt(KEY_MODE, 0)),
-            musicThreshold = prefs.getFloat(KEY_MUSIC_THRESHOLD, 0.55f).coerceIn(0.25f, 0.90f),
-            speechThreshold = prefs.getFloat(KEY_SPEECH_THRESHOLD, 0.45f).coerceIn(0.20f, 0.85f),
+            musicThreshold = prefs.getFloat(KEY_MUSIC_THRESHOLD, 0.45f).coerceIn(0.15f, 0.85f),
+            speechThreshold = prefs.getFloat(KEY_SPEECH_THRESHOLD, 0.40f).coerceIn(0.15f, 0.85f),
             duckVolumePercent = prefs.getInt(KEY_DUCK_VOLUME, 0).coerceIn(0, 50),
             attackMs = prefs.getInt(KEY_ATTACK_MS, 250).coerceIn(100, 1500),
             releaseMs = prefs.getInt(KEY_RELEASE_MS, 1100).coerceIn(300, 3500),
@@ -98,7 +99,8 @@ class SettingsStore(context: Context) {
                 ?: emptySet(),
             selectedPackages = prefs.getStringSet(KEY_SELECTED_PKGS, emptySet())?.toSet()
                 ?: emptySet(),
-            bootReminderEnabled = prefs.getBoolean(KEY_BOOT_REMINDER, true)
+            bootReminderEnabled = prefs.getBoolean(KEY_BOOT_REMINDER, true),
+            overlayHudEnabled = prefs.getBoolean(KEY_OVERLAY_HUD, true)
         )
     }
 
@@ -120,6 +122,7 @@ class SettingsStore(context: Context) {
             .putStringSet(KEY_EXCLUDED_PKGS, s.excludedPackages.toSet())
             .putStringSet(KEY_SELECTED_PKGS, s.selectedPackages.toSet())
             .putBoolean(KEY_BOOT_REMINDER, s.bootReminderEnabled)
+            .putBoolean(KEY_OVERLAY_HUD, s.overlayHudEnabled)
             .apply()
     }
 
@@ -141,6 +144,7 @@ class SettingsStore(context: Context) {
         private const val KEY_EXCLUDED_PKGS = "excluded_packages"
         private const val KEY_SELECTED_PKGS = "selected_packages"
         private const val KEY_BOOT_REMINDER = "boot_reminder"
+        private const val KEY_OVERLAY_HUD = "overlay_hud"
 
         @Volatile
         private var instance: SettingsStore? = null

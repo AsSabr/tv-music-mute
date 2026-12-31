@@ -71,7 +71,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:focusable="true"
-                android:max="65"
+                android:max="70"
                 android:progressTint="@color/meter_music"
                 android:thumbTint="@color/accent_primary" />
 
@@ -88,7 +88,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:focusable="true"
-                android:max="65"
+                android:max="70"
                 android:progressTint="@color/meter_speech"
                 android:thumbTint="@color/accent_primary" />
 
@@ -256,6 +256,18 @@
                     android:text="@string/stream_voice"
                     android:textColor="@color/text_primary" />
             </RadioGroup>
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnTestOutputSettings"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_tv_focusable"
+                android:focusable="true"
+                android:paddingHorizontal="16dp"
+                android:text="Проверить канал вывода (звук)"
+                android:textAllCaps="false"
+                android:textColor="@color/accent_primary" />
         </LinearLayout>
 
         <!-- LAN Companion Server card (Mode 3) -->

@@ -5,8 +5,10 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.tvmusicmute.app.R
+import com.tvmusicmute.app.audio.AudioOutputPlayer
 import com.tvmusicmute.app.data.EngineSnapshot
 import com.tvmusicmute.app.data.EngineState
 import com.tvmusicmute.app.data.LanStatus
@@ -74,6 +77,19 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnPause.setOnClickListener {
             startService(CaptureService.togglePauseIntent(this))
+        }
+
+        binding.btnOverlay.setOnClickListener {
+            handleOverlayToggle()
+        }
+
+        binding.btnTestOutput.setOnClickListener {
+            val stream = settingsStore.current.outputStream
+            AudioOutputPlayer.playTestChime(this, stream) { msg ->
+                runOnUiThread {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
+            }
         }
 
         binding.btnApps.setOnClickListener {
@@ -142,6 +158,54 @@ class MainActivity : AppCompatActivity() {
         projectionLauncher.launch(mpManager.createScreenCaptureIntent())
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateOverlayButtonLabel()
+    }
+
+    private fun handleOverlayToggle() {
+        if (!Settings.canDrawOverlays(this)) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+                Toast.makeText(
+                    this,
+                    "Разрешите «Поверх других приложений» для мини-шкал поверх YouTube/SmartTube",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "Этот ТВ не дал открыть окно разрешения наложения: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            return
+        }
+
+        val next = !settingsStore.current.overlayHudEnabled
+        settingsStore.update { it.copy(overlayHudEnabled = next) }
+        updateOverlayButtonLabel()
+        Toast.makeText(
+            this,
+            if (next) "Мини-шкалы HUD поверх ТВ включены" else "Мини-шкалы HUD выключены",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun updateOverlayButtonLabel() {
+        val granted = Settings.canDrawOverlays(this)
+        val enabled = settingsStore.current.overlayHudEnabled
+        binding.btnOverlay.text = when {
+            !granted -> "HUD (доступ)"
+            enabled -> "HUD: ВКЛ"
+            else -> "HUD: ВЫКЛ"
+        }
+    }
+
     private fun updateModeSelection(mode: ProcessingMode) {
         binding.cardModeDuck.isSelected = mode == ProcessingMode.SMART_DUCK
         binding.cardModeLocal.isSelected = mode == ProcessingMode.LOCAL_ISOLATE
@@ -181,6 +245,19 @@ class MainActivity : AppCompatActivity() {
 
         binding.tvStatusText.text = snap.currentStatusText.ifBlank {
             getString(R.string.status_idle)
+        }
+
+        val fixedFlag = if (snap.isFixedVolume) " • FIXVOL" else ""
+        val outInfo = if (snap.outputStreamLabel.isNotBlank()) {
+            " • Вывод ${snap.outputStreamLabel}: ${snap.outputStreamVolume}/${snap.outputStreamMaxVolume}"
+        } else {
+            ""
+        }
+        val stereoStr = String.format("%.2f", snap.stereoWidth)
+        binding.tvDiagText.text = if (snap.isRunning) {
+            "${snap.sampleRate} Гц • Кадры: ${snap.captureFrames} • Пик: ${snap.peakLevel} • Стерео: $stereoStr • Плееры: ${snap.activeMediaPlaybackCount} • Гр.МУЗ: ${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}$fixedFlag$outInfo"
+        } else {
+            "Нажмите «Включить мониторинг» или «Тест вывода» для проверки динамиков"
         }
 
         val warningMsg = when {

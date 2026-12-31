@@ -29,7 +29,19 @@ data class EngineSnapshot(
     val lanBackendName: String = "",
     val lastError: String? = null,
     val sampleRate: Int = 48000,
-    val captureFrames: Long = 0L
+    val captureFrames: Long = 0L,
+    val peakLevel: Int = 0,
+    val stereoWidth: Float = 0f,
+    val captureIsSilent: Boolean = true,
+    val lastCaptureReadStatus: Int = 0,
+    val musicStreamVolume: Int = 0,
+    val musicStreamMaxVolume: Int = 0,
+    val isFixedVolume: Boolean = false,
+    val outputTrackPlaying: Boolean = false,
+    val outputWrittenSamples: Long = 0L,
+    val outputStreamVolume: Int = 0,
+    val outputStreamMaxVolume: Int = 0,
+    val outputStreamLabel: String = ""
 )
 
 object EngineState {

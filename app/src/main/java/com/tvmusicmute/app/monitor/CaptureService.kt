@@ -22,6 +22,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.tvmusicmute.app.R
@@ -66,6 +67,7 @@ class CaptureService : Service() {
     private var outputPlayer: AudioOutputPlayer? = null
     private var lanClient: LanCompanionClient? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private lateinit var overlayHud: OverlayHudController
 
     private var isPaused = false
     @Volatile
@@ -89,6 +91,7 @@ class CaptureService : Service() {
         settingsStore = SettingsStore.getInstance(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         volumeController = AudioVolumeController(this)
+        overlayHud = OverlayHudController(this)
 
         audioManager.registerAudioPlaybackCallback(playbackCallback, Handler(Looper.getMainLooper()))
         updateActiveMediaCount(audioManager.activePlaybackConfigurations)
@@ -186,6 +189,12 @@ class CaptureService : Service() {
         mediaProjection = projection
 
         val settings = settingsStore.current
+        if (settings.overlayHudEnabled && Settings.canDrawOverlays(this)) {
+            overlayHud.show()
+        } else {
+            overlayHud.hide()
+        }
+
         val configBuilder = AudioPlaybackCaptureConfiguration.Builder(projection)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -276,10 +285,13 @@ class CaptureService : Service() {
             var musicBelowMs = 0L
             var isSuppressingMusic = false
             var silenceWhilePlayingMs = 0L
+            var lastNonSilentAtMs = 0L
             var totalFrames = 0L
             var lastUiPushMs = 0L
+            var lastNotifUpdateMs = 0L
             var lastLanReconnectMs = 0L
             var prevMode = settings.mode
+            var prevOverlayEnabled = settings.overlayHudEnabled
 
             try {
                 record.startRecording()
@@ -293,11 +305,32 @@ class CaptureService : Service() {
 
             while (isActive) {
                 val readShorts = record.read(buffer, 0, buffer.size)
-                if (readShorts <= 0) continue
+                val s = settingsStore.current
+
+                // Live toggle floating overlay HUD
+                if (s.overlayHudEnabled != prevOverlayEnabled) {
+                    prevOverlayEnabled = s.overlayHudEnabled
+                    if (s.overlayHudEnabled && Settings.canDrawOverlays(this@CaptureService)) {
+                        overlayHud.show()
+                    } else {
+                        overlayHud.hide()
+                    }
+                } else if (s.overlayHudEnabled && Settings.canDrawOverlays(this@CaptureService)) {
+                    overlayHud.show()
+                }
+
+                if (readShorts <= 0) {
+                    EngineState.update {
+                        it.copy(
+                            lastCaptureReadStatus = readShorts,
+                            currentStatusText = "Ошибка чтения AudioRecord ($readShorts)"
+                        )
+                    }
+                    continue
+                }
 
                 val readFrames = readShorts / 2
                 totalFrames += readFrames
-                val s = settingsStore.current
 
                 // Handle live output stream switch
                 if (s.outputStream != currentOutputType) {
@@ -340,17 +373,22 @@ class CaptureService : Service() {
                 while (idx < readShorts) {
                     val v = abs(buffer[idx].toInt())
                     if (v > peak) peak = v
-                    idx += 4
+                    idx += 2
                 }
-                if (activeMediaCount > 0 && peak < 15) {
-                    silenceWhilePlayingMs += chunkMs
-                } else if (peak >= 30) {
+                val nowMs = System.currentTimeMillis()
+                if (peak >= 35) {
+                    lastNonSilentAtMs = nowMs
                     silenceWhilePlayingMs = 0L
+                } else if (activeMediaCount > 0 && peak < 20) {
+                    silenceWhilePlayingMs += chunkMs
                 }
-                val drmSuspected = silenceWhilePlayingMs >= 3500L
+                val drmSuspected = silenceWhilePlayingMs >= 2500L
+                val hasRecentSignal = lastNonSilentAtMs > 0L && (nowMs - lastNonSilentAtMs) <= 1800L
 
                 val result = classifier.analyzeStereoPcm16(buffer, readFrames)
                 volumeController.syncUserVolumeIfIdle()
+                val (outVol, outMaxVol) = AudioOutputPlayer.getStreamVolumePair(this@CaptureService, currentOutputType)
+                val outLabel = AudioOutputPlayer.streamLabel(currentOutputType)
 
                 // Determine effective mode (auto fallback if LAN companion is offline)
                 val lanReady = s.mode == ProcessingMode.LAN_COMPANION && client.isConnected()
@@ -424,22 +462,31 @@ class CaptureService : Service() {
                             outputPlayer?.start()
                             outputStarted = true
                         }
-                        // Silence original STREAM_MUSIC so only isolated voice plays on secondary stream
-                        volumeController.applySuppression(0)
-                        isSuppressingMusic = true
+                        val trackReady = outputPlayer?.isPlaying() == true
+                        val canSafelyMuteOriginal = trackReady && hasRecentSignal && outVol > 0
 
-                        val processed = isolator.processStereoPcm16(
-                            input = buffer,
-                            frames = readFrames,
-                            strength = s.isolationStrength,
-                            musicProbability = result.musicProbability,
-                            speechProbability = result.speechProbability
-                        )
-                        outputPlayer?.writeStereoPcm16(processed, processed.size)
-                        statusText = if (drmSuspected) {
-                            getString(R.string.status_drm_warning)
+                        if (canSafelyMuteOriginal) {
+                            // Prefer setStreamVolume(0) so Android TV doesn't trigger global mute
+                            volumeController.applySuppression(0, preferStreamZero = true)
+                            isSuppressingMusic = true
+                            val processed = isolator.processStereoPcm16(
+                                input = buffer,
+                                frames = readFrames,
+                                strength = s.isolationStrength,
+                                musicProbability = result.musicProbability,
+                                speechProbability = result.speechProbability
+                            )
+                            outputPlayer?.writeStereoPcm16(processed, processed.size)
+                            statusText = getString(R.string.status_isolating_local)
                         } else {
-                            getString(R.string.status_isolating_local)
+                            // SAFETY GUARD: never leave the entire TV silent!
+                            volumeController.restore()
+                            isSuppressingMusic = false
+                            statusText = when {
+                                !trackReady -> "Канал вывода $outLabel не запустился — звук ТВ оставлен включённым"
+                                outVol <= 0 -> "Громкость канала $outLabel = 0 — переключите на Alarm или увеличьте громкость"
+                                else -> "Захват получает тишину (пик=$peak) — звук ТВ НЕ заглушён"
+                            }
                         }
                     }
 
@@ -448,20 +495,26 @@ class CaptureService : Service() {
                             outputPlayer?.start()
                             outputStarted = true
                         }
-                        if (lanReady) {
-                            volumeController.applySuppression(0)
+                        val trackReady = outputPlayer?.isPlaying() == true
+                        if (lanReady && trackReady && hasRecentSignal && outVol > 0) {
+                            volumeController.applySuppression(0, preferStreamZero = true)
                             isSuppressingMusic = true
                             client.sendStereoPcm16(buffer, readFrames, chosenRate)
                             statusText = getString(R.string.status_isolating_lan)
                         } else {
                             volumeController.restore()
                             isSuppressingMusic = false
-                            statusText = getString(R.string.status_lan_connecting)
+                            statusText = when {
+                                !lanReady -> getString(R.string.status_lan_connecting)
+                                outVol <= 0 -> "Громкость канала $outLabel = 0 — звук ТВ НЕ заглушён"
+                                !hasRecentSignal -> "Захват получает тишину (пик=$peak) — звук ТВ НЕ заглушён"
+                                else -> getString(R.string.status_lan_connecting)
+                            }
                         }
                     }
                 }
 
-                // Throttle UI StateFlow updates to ~10 Hz to keep TV CPU cool
+                // Throttle UI StateFlow & overlay HUD updates to ~10 Hz
                 val now = System.currentTimeMillis()
                 if (now - lastUiPushMs >= 100L) {
                     lastUiPushMs = now
@@ -479,9 +532,32 @@ class CaptureService : Service() {
                             currentStatusText = statusText,
                             activeMediaPlaybackCount = activeMediaCount,
                             drmBlockSuspected = drmSuspected,
-                            captureFrames = totalFrames
+                            captureFrames = totalFrames,
+                            peakLevel = peak,
+                            stereoWidth = result.stereoWidth,
+                            captureIsSilent = result.isSilent,
+                            lastCaptureReadStatus = readShorts,
+                            musicStreamVolume = volumeController.getMusicVolume(),
+                            musicStreamMaxVolume = volumeController.getMaxMusicVolume(),
+                            isFixedVolume = volumeController.isVolumeFixed(),
+                            outputTrackPlaying = outputPlayer?.isPlaying() == true,
+                            outputWrittenSamples = outputPlayer?.writtenSamples ?: 0L,
+                            outputStreamVolume = outVol,
+                            outputStreamMaxVolume = outMaxVol,
+                            outputStreamLabel = outLabel
                         )
                     }
+                    overlayHud.update(EngineState.snapshot.value)
+                }
+
+                // Live compact metrics in the notification every 2 seconds
+                if (now - lastNotifUpdateMs >= 2000L) {
+                    lastNotifUpdateMs = now
+                    val mPct = (result.musicProbability * 100).toInt()
+                    val spPct = (result.speechProbability * 100).toInt()
+                    val nText = "МУЗ $mPct% | РЕЧЬ $spPct% | ПИК $peak | $outLabel $outVol/$outMaxVol"
+                    val nm = getSystemService(android.app.NotificationManager::class.java)
+                    nm?.notify(NOTIFICATION_ID, buildNotification(nText))
                 }
             }
         }
@@ -589,6 +665,7 @@ class CaptureService : Service() {
         captureJob?.cancel()
         captureJob = null
 
+        overlayHud.hide()
         volumeController.restore()
 
         lanClient?.disconnect()
