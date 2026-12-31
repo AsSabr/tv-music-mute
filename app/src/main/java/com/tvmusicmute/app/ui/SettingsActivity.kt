@@ -79,6 +79,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.sbMusicThreshold.setOnSeekBarChangeListener(updater)
         binding.sbSpeechThreshold.setOnSeekBarChangeListener(updater)
         binding.sbDuckVolume.setOnSeekBarChangeListener(updater)
+        binding.sbSpeechOverlapDuck.setOnSeekBarChangeListener(updater)
         binding.sbMode2OrigVolume.setOnSeekBarChangeListener(updater)
         binding.sbIsolationStrength.setOnSeekBarChangeListener(updater)
         binding.sbAttackMs.setOnSeekBarChangeListener(updater)
@@ -91,7 +92,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.sbMusicThreshold.progress = ((s.musicThreshold * 100f).toInt() - 15).coerceIn(0, 70)
         binding.sbSpeechThreshold.progress = ((s.speechThreshold * 100f).toInt() - 15).coerceIn(0, 70)
         binding.sbDuckVolume.progress = s.duckVolumePercent.coerceIn(0, 60)
+        binding.sbSpeechOverlapDuck.progress = s.speechOverlapDuckPercent.coerceIn(0, 60)
         binding.sbMode2OrigVolume.progress = s.mode2OriginalPercent.coerceIn(0, 40)
+        binding.cbDynamicsEq.isChecked = s.dynamicsEqEnabled
         binding.sbIsolationStrength.progress = ((s.isolationStrength * 100f).toInt() - 30).coerceIn(0, 70)
         binding.sbAttackMs.progress = (s.attackMs - 100).coerceIn(0, 1400)
         binding.sbReleaseMs.progress = (s.releaseMs - 300).coerceIn(0, 3200)
@@ -126,6 +129,7 @@ class SettingsActivity : AppCompatActivity() {
         val musicPct = binding.sbMusicThreshold.progress + 15
         val speechPct = binding.sbSpeechThreshold.progress + 15
         val duckPct = binding.sbDuckVolume.progress
+        val speechOverlapDuckPct = binding.sbSpeechOverlapDuck.progress
         val mode2OrigPct = binding.sbMode2OrigVolume.progress
         val isoPct = binding.sbIsolationStrength.progress + 30
         val attackMs = binding.sbAttackMs.progress + 100
@@ -134,6 +138,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.tvMusicThreshold.text = getString(R.string.pref_music_threshold, musicPct)
         binding.tvSpeechThreshold.text = getString(R.string.pref_speech_threshold, speechPct)
         binding.tvDuckVolume.text = getString(R.string.pref_duck_volume, duckPct)
+        binding.tvSpeechOverlapDuck.text = "Громкость при речи поверх музыки: $speechOverlapDuckPct%"
         binding.tvMode2OrigVolume.text = "Режим 2/3 — громкость оригинала (0% = выкл): $mode2OrigPct%"
         binding.tvIsolationStrength.text = getString(R.string.pref_isolation_strength, isoPct)
         binding.tvAttackMs.text = getString(R.string.pref_attack_ms, attackMs)
@@ -144,6 +149,7 @@ class SettingsActivity : AppCompatActivity() {
         val musicThr = (binding.sbMusicThreshold.progress + 15) / 100f
         val speechThr = (binding.sbSpeechThreshold.progress + 15) / 100f
         val duckPct = binding.sbDuckVolume.progress
+        val speechOverlapDuckPct = binding.sbSpeechOverlapDuck.progress
         val mode2OrigPct = binding.sbMode2OrigVolume.progress
         val isoStrength = (binding.sbIsolationStrength.progress + 30) / 100f
         val attackMs = binding.sbAttackMs.progress + 100
@@ -177,7 +183,9 @@ class SettingsActivity : AppCompatActivity() {
                 musicThreshold = musicThr,
                 speechThreshold = speechThr,
                 duckVolumePercent = duckPct,
+                speechOverlapDuckPercent = speechOverlapDuckPct,
                 mode2OriginalPercent = mode2OrigPct,
+                dynamicsEqEnabled = binding.cbDynamicsEq.isChecked,
                 isolationStrength = isoStrength,
                 attackMs = attackMs,
                 releaseMs = releaseMs,

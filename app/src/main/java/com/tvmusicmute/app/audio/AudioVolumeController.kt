@@ -54,7 +54,7 @@ class AudioVolumeController(context: Context) {
         // While suppressed, if actual volume differs from what WE last wrote,
         // the user pressed Volume + / - on the remote!
         if (current != lastAppliedVolume) {
-            Log.i(TAG, "User changed volume manually: $lastAppliedVolume -> $current (pausing auto-mute 8s)")
+            Log.i(TAG, "User changed volume manually: $lastAppliedVolume -> $current (pausing auto-mute 4s)")
             if (current > 0) {
                 savedOriginalVolume = current
             }
@@ -165,6 +165,6 @@ class AudioVolumeController(context: Context) {
 
     companion object {
         private const val TAG = "AudioVolumeController"
-        private const val MANUAL_OVERRIDE_MS = 8000L
+        private const val MANUAL_OVERRIDE_MS = 4000L
     }
 }

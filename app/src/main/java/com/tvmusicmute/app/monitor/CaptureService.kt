@@ -29,6 +29,7 @@ import com.tvmusicmute.app.R
 import com.tvmusicmute.app.TvMusicMuteApp
 import com.tvmusicmute.app.audio.AudioOutputPlayer
 import com.tvmusicmute.app.audio.AudioVolumeController
+import com.tvmusicmute.app.audio.GlobalEqSuppressor
 import com.tvmusicmute.app.audio.LanCompanionClient
 import com.tvmusicmute.app.audio.MusicSpeechClassifier
 import com.tvmusicmute.app.audio.VocalIsolatorDsp
@@ -68,6 +69,7 @@ class CaptureService : Service() {
     private var lanClient: LanCompanionClient? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var overlayHud: OverlayHudController
+    private val eqSuppressor = GlobalEqSuppressor()
 
     private var isPaused = false
     @Volatile
@@ -112,6 +114,7 @@ class CaptureService : Service() {
                 isPaused = !isPaused
                 if (isPaused) {
                     volumeController.restore()
+                    eqSuppressor.resetFlat()
                 }
                 EngineState.update {
                     it.copy(
@@ -193,6 +196,12 @@ class CaptureService : Service() {
             overlayHud.show(settings.overlayCorner)
         } else {
             overlayHud.hide()
+        }
+
+        if (settings.dynamicsEqEnabled) {
+            eqSuppressor.start()
+        } else {
+            eqSuppressor.stop()
         }
 
         val configBuilder = AudioPlaybackCaptureConfiguration.Builder(projection)
@@ -292,6 +301,7 @@ class CaptureService : Service() {
             var lastLanReconnectMs = 0L
             var prevMode = settings.mode
             var prevOverlayEnabled = settings.overlayHudEnabled
+            var prevEqEnabled = settings.dynamicsEqEnabled
 
             try {
                 record.startRecording()
@@ -306,6 +316,12 @@ class CaptureService : Service() {
             while (isActive) {
                 val readShorts = record.read(buffer, 0, buffer.size)
                 val s = settingsStore.current
+
+                // Live toggle Path A global EQ (DynamicsProcessing on session 0)
+                if (s.dynamicsEqEnabled != prevEqEnabled) {
+                    prevEqEnabled = s.dynamicsEqEnabled
+                    if (s.dynamicsEqEnabled) eqSuppressor.start() else eqSuppressor.stop()
+                }
 
                 // Live toggle / reposition floating overlay HUD
                 if (s.overlayHudEnabled != prevOverlayEnabled) {
@@ -436,10 +452,16 @@ class CaptureService : Service() {
                         }
 
                         if (volumeController.isInManualOverride()) {
-                            statusText = "Ручная громкость (автопауза на 8 сек)"
+                            eqSuppressor.resetFlat()
+                            statusText = "Ручная громкость (автопауза на 4 сек)"
                         } else if (isSuppressingMusic) {
+                            // Path A: if TV supports session-0 DynamicsProcessing, also cut music bands & lift speech
+                            val eqIntensity = if (speechDetected) 0.85f else 1.0f
+                            if (s.dynamicsEqEnabled && eqSuppressor.isActive()) {
+                                eqSuppressor.apply(eqIntensity, s.isolationStrength)
+                            }
                             val targetPct = if (speechDetected && s.speechOverlap == SpeechOverlapBehavior.SOFT_DUCK_SPEECH) {
-                                max(45, s.duckVolumePercent)
+                                s.speechOverlapDuckPercent
                             } else {
                                 s.duckVolumePercent
                             }
@@ -450,6 +472,15 @@ class CaptureService : Service() {
                                 getString(R.string.status_music_ducked, targetPct)
                             }
                         } else {
+                            // Mild real-time EQ shaping during soft background music even before mute threshold
+                            if (s.dynamicsEqEnabled && eqSuppressor.isActive()) {
+                                val softEq = if (!result.isSilent && result.musicProbability >= s.musicThreshold * 0.65f) {
+                                    ((result.musicProbability - s.musicThreshold * 0.5f) / 0.5f).coerceIn(0f, 0.7f)
+                                } else {
+                                    0f
+                                }
+                                eqSuppressor.apply(softEq, s.isolationStrength)
+                            }
                             volumeController.restore()
                             statusText = if (drmSuspected) {
                                 getString(R.string.status_drm_warning)
@@ -480,7 +511,7 @@ class CaptureService : Service() {
                             )
                             outputPlayer?.writeStereoPcm16(processed, processed.size)
                             statusText = if (volumeController.isInManualOverride()) {
-                                "Ручная громкость (автопауза на 8 сек)"
+                                "Ручная громкость (автопауза на 4 сек)"
                             } else {
                                 getString(R.string.status_isolating_local)
                             }
@@ -550,7 +581,10 @@ class CaptureService : Service() {
                             outputWrittenSamples = outputPlayer?.writtenSamples ?: 0L,
                             outputStreamVolume = outVol,
                             outputStreamMaxVolume = outMaxVol,
-                            outputStreamLabel = outLabel
+                            outputStreamLabel = outLabel,
+                            isManualOverride = volumeController.isInManualOverride(),
+                            eqActive = eqSuppressor.isActive(),
+                            eqStatus = eqSuppressor.getStatus()
                         )
                     }
                     overlayHud.update(EngineState.snapshot.value)
@@ -672,6 +706,7 @@ class CaptureService : Service() {
         captureJob = null
 
         overlayHud.hide()
+        eqSuppressor.stop()
         volumeController.restore()
 
         lanClient?.disconnect()

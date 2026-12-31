@@ -227,6 +227,9 @@ class MainActivity : AppCompatActivity() {
             if (snap.isPaused) {
                 binding.tvStatusBadge.text = "PAUSE"
                 binding.tvStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.accent_warning))
+            } else if (snap.isManualOverride) {
+                binding.tvStatusBadge.text = "РУЧН"
+                binding.tvStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.accent_warning))
             } else if (snap.isMusicSuppressed) {
                 binding.tvStatusBadge.text = "MUTE"
                 binding.tvStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.meter_music))
@@ -253,9 +256,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             ""
         }
+        val eqInfo = if (snap.eqStatus.isNotBlank()) " • ${snap.eqStatus}" else ""
         val stereoStr = String.format("%.2f", snap.stereoWidth)
         binding.tvDiagText.text = if (snap.isRunning) {
-            "${snap.sampleRate} Гц • Кадры: ${snap.captureFrames} • Пик: ${snap.peakLevel} • Стерео: $stereoStr • Плееры: ${snap.activeMediaPlaybackCount} • Гр.МУЗ: ${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}$fixedFlag$outInfo"
+            "${snap.sampleRate} Гц • Кадры: ${snap.captureFrames} • Пик: ${snap.peakLevel} • Стерео: $stereoStr • Гр.МУЗ: ${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}$fixedFlag$outInfo$eqInfo"
         } else {
             "Нажмите «Включить мониторинг» или «Тест вывода» для проверки динамиков"
         }

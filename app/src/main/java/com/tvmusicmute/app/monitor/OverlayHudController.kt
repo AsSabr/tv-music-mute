@@ -120,6 +120,10 @@ class OverlayHudController(private val context: Context) {
                     tvBadge?.text = "PAUSE"
                     tvBadge?.setTextColor(Color.parseColor("#FBBF24"))
                 }
+                snap.isManualOverride -> {
+                    tvBadge?.text = "РУЧН"
+                    tvBadge?.setTextColor(Color.parseColor("#FBBF24"))
+                }
                 snap.drmBlockSuspected -> {
                     tvBadge?.text = "ТИШИНА/DRM"
                     tvBadge?.setTextColor(Color.parseColor("#FBBF24"))
@@ -139,7 +143,8 @@ class OverlayHudController(private val context: Context) {
             } else {
                 ""
             }
-            tvMeta?.text = "Пик:${snap.peakLevel} • ${snap.rmsDb.toInt()} дБ • Гр:${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}$outTag"
+            val eqTag = if (snap.eqActive) " • EQ" else ""
+            tvMeta?.text = "Пик:${snap.peakLevel} • ${snap.rmsDb.toInt()} дБ • Гр:${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}$outTag$eqTag"
         }
     }
 

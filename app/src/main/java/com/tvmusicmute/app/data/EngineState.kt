@@ -41,7 +41,10 @@ data class EngineSnapshot(
     val outputWrittenSamples: Long = 0L,
     val outputStreamVolume: Int = 0,
     val outputStreamMaxVolume: Int = 0,
-    val outputStreamLabel: String = ""
+    val outputStreamLabel: String = "",
+    val isManualOverride: Boolean = false,
+    val eqActive: Boolean = false,
+    val eqStatus: String = ""
 )
 
 object EngineState {
