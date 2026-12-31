@@ -29,11 +29,12 @@ enum class OutputStreamType(val id: Int) {
 enum class SpeechOverlapBehavior(val id: Int) {
     KEEP_SPEECH_LOUD(0),    // When speech + music overlap, restore volume so speech is audible
     SOFT_DUCK_SPEECH(1),    // Keep music softly ducked during speech+music overlap
-    MUTE_IF_MUSIC(2);       // Always mute/duck whenever music is detected
+    MUTE_IF_MUSIC(2),       // Always mute/duck whenever music is detected
+    EQ_ONLY_KEEP_VOLUME(3); // Keep STREAM_MUSIC volume up and carve out music via DynamicsProcessing EQ!
 
     companion object {
         fun fromId(id: Int): SpeechOverlapBehavior =
-            entries.firstOrNull { it.id == id } ?: KEEP_SPEECH_LOUD
+            entries.firstOrNull { it.id == id } ?: EQ_ONLY_KEEP_VOLUME
     }
 }
 
@@ -48,8 +49,9 @@ data class AppSettings(
     val isolationStrength: Float = 0.78f,       // 0.30 .. 1.00 (Mode 2)
     val mode2OriginalPercent: Int = 0,          // 0..40% background STREAM_MUSIC kept in Mode 2/3
     val dynamicsEqEnabled: Boolean = true,      // Path A: global session-0 multiband EQ
+    val pureEqOnlyMode: Boolean = false,        // Never lower STREAM_MUSIC volume in Mode 1 (EQ only test)
     val outputStream: OutputStreamType = OutputStreamType.ALARM,
-    val speechOverlap: SpeechOverlapBehavior = SpeechOverlapBehavior.SOFT_DUCK_SPEECH,
+    val speechOverlap: SpeechOverlapBehavior = SpeechOverlapBehavior.EQ_ONLY_KEEP_VOLUME,
     val lanServerUrl: String = "ws://192.168.1.100:8765/ws",
     val lanAutoFallback: Boolean = true,
     val lanFallbackMode: ProcessingMode = ProcessingMode.SMART_DUCK,
@@ -95,8 +97,9 @@ class SettingsStore(context: Context) {
             isolationStrength = prefs.getFloat(KEY_ISOLATION_STRENGTH, 0.78f).coerceIn(0.30f, 1.00f),
             mode2OriginalPercent = prefs.getInt(KEY_MODE2_ORIG_PCT, 0).coerceIn(0, 40),
             dynamicsEqEnabled = prefs.getBoolean(KEY_DYNAMICS_EQ, true),
+            pureEqOnlyMode = prefs.getBoolean(KEY_PURE_EQ_ONLY, false),
             outputStream = OutputStreamType.fromId(prefs.getInt(KEY_OUTPUT_STREAM, 1)),
-            speechOverlap = SpeechOverlapBehavior.fromId(prefs.getInt(KEY_SPEECH_OVERLAP, 1)),
+            speechOverlap = SpeechOverlapBehavior.fromId(prefs.getInt(KEY_SPEECH_OVERLAP, 3)),
             lanServerUrl = prefs.getString(KEY_LAN_URL, "ws://192.168.1.100:8765/ws")
                 ?: "ws://192.168.1.100:8765/ws",
             lanAutoFallback = prefs.getBoolean(KEY_LAN_FALLBACK, true),
@@ -124,6 +127,7 @@ class SettingsStore(context: Context) {
             .putFloat(KEY_ISOLATION_STRENGTH, s.isolationStrength)
             .putInt(KEY_MODE2_ORIG_PCT, s.mode2OriginalPercent)
             .putBoolean(KEY_DYNAMICS_EQ, s.dynamicsEqEnabled)
+            .putBoolean(KEY_PURE_EQ_ONLY, s.pureEqOnlyMode)
             .putInt(KEY_OUTPUT_STREAM, s.outputStream.id)
             .putInt(KEY_SPEECH_OVERLAP, s.speechOverlap.id)
             .putString(KEY_LAN_URL, s.lanServerUrl.trim())
@@ -150,6 +154,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ISOLATION_STRENGTH = "isolation_strength"
         private const val KEY_MODE2_ORIG_PCT = "mode2_original_percent"
         private const val KEY_DYNAMICS_EQ = "dynamics_eq_enabled"
+        private const val KEY_PURE_EQ_ONLY = "pure_eq_only_mode"
         private const val KEY_OUTPUT_STREAM = "output_stream"
         private const val KEY_SPEECH_OVERLAP = "speech_overlap"
         private const val KEY_LAN_URL = "lan_server_url"

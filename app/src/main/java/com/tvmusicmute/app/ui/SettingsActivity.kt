@@ -95,11 +95,13 @@ class SettingsActivity : AppCompatActivity() {
         binding.sbSpeechOverlapDuck.progress = s.speechOverlapDuckPercent.coerceIn(0, 60)
         binding.sbMode2OrigVolume.progress = s.mode2OriginalPercent.coerceIn(0, 40)
         binding.cbDynamicsEq.isChecked = s.dynamicsEqEnabled
+        binding.cbPureEqOnly.isChecked = s.pureEqOnlyMode
         binding.sbIsolationStrength.progress = ((s.isolationStrength * 100f).toInt() - 30).coerceIn(0, 70)
         binding.sbAttackMs.progress = (s.attackMs - 100).coerceIn(0, 1400)
         binding.sbReleaseMs.progress = (s.releaseMs - 300).coerceIn(0, 3200)
 
         when (s.speechOverlap) {
+            SpeechOverlapBehavior.EQ_ONLY_KEEP_VOLUME -> binding.rbOverlapEqOnly.isChecked = true
             SpeechOverlapBehavior.KEEP_SPEECH_LOUD -> binding.rbOverlapKeep.isChecked = true
             SpeechOverlapBehavior.SOFT_DUCK_SPEECH -> binding.rbOverlapSoft.isChecked = true
             SpeechOverlapBehavior.MUTE_IF_MUSIC -> binding.rbOverlapMute.isChecked = true
@@ -156,6 +158,7 @@ class SettingsActivity : AppCompatActivity() {
         val releaseMs = binding.sbReleaseMs.progress + 300
 
         val overlap = when {
+            binding.rbOverlapEqOnly.isChecked -> SpeechOverlapBehavior.EQ_ONLY_KEEP_VOLUME
             binding.rbOverlapKeep.isChecked -> SpeechOverlapBehavior.KEEP_SPEECH_LOUD
             binding.rbOverlapMute.isChecked -> SpeechOverlapBehavior.MUTE_IF_MUSIC
             else -> SpeechOverlapBehavior.SOFT_DUCK_SPEECH
@@ -186,6 +189,7 @@ class SettingsActivity : AppCompatActivity() {
                 speechOverlapDuckPercent = speechOverlapDuckPct,
                 mode2OriginalPercent = mode2OrigPct,
                 dynamicsEqEnabled = binding.cbDynamicsEq.isChecked,
+                pureEqOnlyMode = binding.cbPureEqOnly.isChecked,
                 isolationStrength = isoStrength,
                 attackMs = attackMs,
                 releaseMs = releaseMs,

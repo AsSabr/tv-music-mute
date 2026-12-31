@@ -134,7 +134,17 @@
                 android:layout_marginTop="10dp"
                 android:buttonTint="@color/accent_primary"
                 android:focusable="true"
-                android:text="Путь А: глобальный EQ (DynamicsProcessing) — резать бас/музыку и выделять голос"
+                android:text="Путь А: 10-полосный EQ+MBC (DynamicsProcessing) — резать музыку и выделять голос"
+                android:textColor="@color/text_primary" />
+
+            <CheckBox
+                android:id="@+id/cbPureEqOnly"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:buttonTint="@color/accent_primary"
+                android:focusable="true"
+                android:text="Только EQ (вообще не снижать громкость в Режиме 1)"
                 android:textColor="@color/text_primary" />
 
             <TextView
@@ -230,6 +240,15 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbOverlapEqOnly"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:buttonTint="@color/accent_primary"
+                    android:focusable="true"
+                    android:text="Только EQ+MBC (не глушить громкость при речи)"
+                    android:textColor="@color/text_primary" />
 
                 <RadioButton
                     android:id="@+id/rbOverlapKeep"

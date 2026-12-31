@@ -454,22 +454,49 @@ class CaptureService : Service() {
                         if (volumeController.isInManualOverride()) {
                             eqSuppressor.resetFlat()
                             statusText = "Ручная громкость (автопауза на 4 сек)"
+                        } else if (s.pureEqOnlyMode && s.dynamicsEqEnabled && eqSuppressor.isActive()) {
+                            // Pure EQ mode: NEVER mute STREAM_MUSIC, only carve music bands via DynamicsProcessing!
+                            volumeController.restore()
+                            val musicActive = result.musicProbability >= s.musicThreshold * 0.65f && !result.isSilent
+                            val intensity = if (musicActive) {
+                                ((result.musicProbability - s.musicThreshold * 0.4f) / 0.55f).coerceIn(0.35f, 1.0f)
+                            } else {
+                                0f
+                            }
+                            eqSuppressor.apply(intensity, s.isolationStrength, boostSpeech = speechDetected)
+                            isSuppressingMusic = musicActive
+                            statusText = if (musicActive) {
+                                "Только EQ: вырезаю музыку (громкость не тронута)"
+                            } else {
+                                getString(R.string.status_monitoring)
+                            }
                         } else if (isSuppressingMusic) {
-                            // Path A: if TV supports session-0 DynamicsProcessing, also cut music bands & lift speech
-                            val eqIntensity = if (speechDetected) 0.85f else 1.0f
+                            val eqOnlyForOverlap =
+                                speechDetected &&
+                                    s.speechOverlap == SpeechOverlapBehavior.EQ_ONLY_KEEP_VOLUME &&
+                                    s.dynamicsEqEnabled &&
+                                    eqSuppressor.isActive()
+
                             if (s.dynamicsEqEnabled && eqSuppressor.isActive()) {
-                                eqSuppressor.apply(eqIntensity, s.isolationStrength)
+                                eqSuppressor.apply(1.0f, s.isolationStrength, boostSpeech = speechDetected)
                             }
-                            val targetPct = if (speechDetected && s.speechOverlap == SpeechOverlapBehavior.SOFT_DUCK_SPEECH) {
-                                s.speechOverlapDuckPercent
+
+                            if (eqOnlyForOverlap) {
+                                // Keep TV volume full so speech stays loud while 10-band EQ+MBC pushes music down!
+                                volumeController.restore()
+                                statusText = "Речь + музыка: громкость сохранена, работает EQ+MBC"
                             } else {
-                                s.duckVolumePercent
-                            }
-                            volumeController.applySuppression(targetPct)
-                            statusText = if (targetPct == 0) {
-                                getString(R.string.status_music_muted)
-                            } else {
-                                getString(R.string.status_music_ducked, targetPct)
+                                val targetPct = if (speechDetected && s.speechOverlap == SpeechOverlapBehavior.SOFT_DUCK_SPEECH) {
+                                    s.speechOverlapDuckPercent
+                                } else {
+                                    s.duckVolumePercent
+                                }
+                                volumeController.applySuppression(targetPct)
+                                statusText = if (targetPct == 0) {
+                                    getString(R.string.status_music_muted)
+                                } else {
+                                    getString(R.string.status_music_ducked, targetPct)
+                                }
                             }
                         } else {
                             // Mild real-time EQ shaping during soft background music even before mute threshold
@@ -479,7 +506,7 @@ class CaptureService : Service() {
                                 } else {
                                     0f
                                 }
-                                eqSuppressor.apply(softEq, s.isolationStrength)
+                                eqSuppressor.apply(softEq, s.isolationStrength, boostSpeech = speechDetected)
                             }
                             volumeController.restore()
                             statusText = if (drmSuspected) {
