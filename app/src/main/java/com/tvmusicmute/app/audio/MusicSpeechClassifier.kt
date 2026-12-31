@@ -230,14 +230,16 @@ class MusicSpeechClassifier(sampleRate: Int) {
                 0.06f * shimmerScore).coerceIn(0f, 1f)
         }
 
-        val centeredScore = ((0.38f - stereoWidth) / 0.32f).coerceIn(0f, 1f)
-        val vocalBandScore = ((vocalRatio - 0.25f) / 0.52f).coerceIn(0f, 1f)
-        val syllableScore = ((envModulation - 0.22f) / 0.65f).coerceIn(0f, 1f)
+        val centeredScore = ((0.55f - stereoWidth) / 0.45f).coerceIn(0f, 1f)
+        val vocalBandScore = ((vocalRatio - 0.18f) / 0.45f).coerceIn(0f, 1f)
+        val syllableScore = ((envModulation - 0.16f) / 0.55f).coerceIn(0f, 1f)
+        val vocalDominance = ((vocalRatio - bassRatio * 0.7f) / 0.42f).coerceIn(0f, 1f)
 
         val rawSpeech = (
-            0.38f * vocalBandScore +
-                0.32f * centeredScore +
-                0.30f * syllableScore
+            0.34f * vocalBandScore +
+                0.24f * centeredScore +
+                0.24f * syllableScore +
+                0.18f * vocalDominance
             ).coerceIn(0f, 1f)
 
         val rawSfx = (

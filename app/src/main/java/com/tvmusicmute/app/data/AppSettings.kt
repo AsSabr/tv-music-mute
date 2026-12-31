@@ -40,12 +40,13 @@ enum class SpeechOverlapBehavior(val id: Int) {
 data class AppSettings(
     val mode: ProcessingMode = ProcessingMode.SMART_DUCK,
     val musicThreshold: Float = 0.45f,          // 0.15 .. 0.85
-    val speechThreshold: Float = 0.40f,         // 0.15 .. 0.85
-    val duckVolumePercent: Int = 0,             // 0 = full mute, 10..50 = duck to %
+    val speechThreshold: Float = 0.30f,         // 0.15 .. 0.85
+    val duckVolumePercent: Int = 25,            // 0 = full mute, 10..60 = duck to %
     val attackMs: Int = 250,                    // delay before muting/ducking
     val releaseMs: Int = 1100,                  // delay before restoring volume
     val isolationStrength: Float = 0.78f,       // 0.30 .. 1.00 (Mode 2)
-    val outputStream: OutputStreamType = OutputStreamType.ACCESSIBILITY,
+    val mode2OriginalPercent: Int = 0,          // 0..40% background STREAM_MUSIC kept in Mode 2/3
+    val outputStream: OutputStreamType = OutputStreamType.ALARM,
     val speechOverlap: SpeechOverlapBehavior = SpeechOverlapBehavior.SOFT_DUCK_SPEECH,
     val lanServerUrl: String = "ws://192.168.1.100:8765/ws",
     val lanAutoFallback: Boolean = true,
@@ -54,7 +55,8 @@ data class AppSettings(
     val excludedPackages: Set<String> = emptySet(),
     val selectedPackages: Set<String> = emptySet(),
     val bootReminderEnabled: Boolean = true,
-    val overlayHudEnabled: Boolean = true
+    val overlayHudEnabled: Boolean = true,
+    val overlayCorner: Int = 2                  // 0=TR, 1=TL, 2=BL, 3=BR
 )
 
 class SettingsStore(context: Context) {
@@ -83,12 +85,13 @@ class SettingsStore(context: Context) {
         return AppSettings(
             mode = ProcessingMode.fromId(prefs.getInt(KEY_MODE, 0)),
             musicThreshold = prefs.getFloat(KEY_MUSIC_THRESHOLD, 0.45f).coerceIn(0.15f, 0.85f),
-            speechThreshold = prefs.getFloat(KEY_SPEECH_THRESHOLD, 0.40f).coerceIn(0.15f, 0.85f),
-            duckVolumePercent = prefs.getInt(KEY_DUCK_VOLUME, 0).coerceIn(0, 50),
+            speechThreshold = prefs.getFloat(KEY_SPEECH_THRESHOLD, 0.30f).coerceIn(0.15f, 0.85f),
+            duckVolumePercent = prefs.getInt(KEY_DUCK_VOLUME, 25).coerceIn(0, 60),
             attackMs = prefs.getInt(KEY_ATTACK_MS, 250).coerceIn(100, 1500),
             releaseMs = prefs.getInt(KEY_RELEASE_MS, 1100).coerceIn(300, 3500),
             isolationStrength = prefs.getFloat(KEY_ISOLATION_STRENGTH, 0.78f).coerceIn(0.30f, 1.00f),
-            outputStream = OutputStreamType.fromId(prefs.getInt(KEY_OUTPUT_STREAM, 0)),
+            mode2OriginalPercent = prefs.getInt(KEY_MODE2_ORIG_PCT, 0).coerceIn(0, 40),
+            outputStream = OutputStreamType.fromId(prefs.getInt(KEY_OUTPUT_STREAM, 1)),
             speechOverlap = SpeechOverlapBehavior.fromId(prefs.getInt(KEY_SPEECH_OVERLAP, 1)),
             lanServerUrl = prefs.getString(KEY_LAN_URL, "ws://192.168.1.100:8765/ws")
                 ?: "ws://192.168.1.100:8765/ws",
@@ -100,7 +103,8 @@ class SettingsStore(context: Context) {
             selectedPackages = prefs.getStringSet(KEY_SELECTED_PKGS, emptySet())?.toSet()
                 ?: emptySet(),
             bootReminderEnabled = prefs.getBoolean(KEY_BOOT_REMINDER, true),
-            overlayHudEnabled = prefs.getBoolean(KEY_OVERLAY_HUD, true)
+            overlayHudEnabled = prefs.getBoolean(KEY_OVERLAY_HUD, true),
+            overlayCorner = prefs.getInt(KEY_OVERLAY_CORNER, 2).coerceIn(0, 3)
         )
     }
 
@@ -113,6 +117,7 @@ class SettingsStore(context: Context) {
             .putInt(KEY_ATTACK_MS, s.attackMs)
             .putInt(KEY_RELEASE_MS, s.releaseMs)
             .putFloat(KEY_ISOLATION_STRENGTH, s.isolationStrength)
+            .putInt(KEY_MODE2_ORIG_PCT, s.mode2OriginalPercent)
             .putInt(KEY_OUTPUT_STREAM, s.outputStream.id)
             .putInt(KEY_SPEECH_OVERLAP, s.speechOverlap.id)
             .putString(KEY_LAN_URL, s.lanServerUrl.trim())
@@ -123,6 +128,7 @@ class SettingsStore(context: Context) {
             .putStringSet(KEY_SELECTED_PKGS, s.selectedPackages.toSet())
             .putBoolean(KEY_BOOT_REMINDER, s.bootReminderEnabled)
             .putBoolean(KEY_OVERLAY_HUD, s.overlayHudEnabled)
+            .putInt(KEY_OVERLAY_CORNER, s.overlayCorner)
             .apply()
     }
 
@@ -135,6 +141,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ATTACK_MS = "attack_ms"
         private const val KEY_RELEASE_MS = "release_ms"
         private const val KEY_ISOLATION_STRENGTH = "isolation_strength"
+        private const val KEY_MODE2_ORIG_PCT = "mode2_original_percent"
         private const val KEY_OUTPUT_STREAM = "output_stream"
         private const val KEY_SPEECH_OVERLAP = "speech_overlap"
         private const val KEY_LAN_URL = "lan_server_url"
@@ -145,6 +152,7 @@ class SettingsStore(context: Context) {
         private const val KEY_SELECTED_PKGS = "selected_packages"
         private const val KEY_BOOT_REMINDER = "boot_reminder"
         private const val KEY_OVERLAY_HUD = "overlay_hud"
+        private const val KEY_OVERLAY_CORNER = "overlay_corner"
 
         @Volatile
         private var instance: SettingsStore? = null

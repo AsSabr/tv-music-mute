@@ -105,8 +105,26 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:focusable="true"
-                android:max="50"
+                android:max="60"
                 android:progressTint="@color/accent_primary"
+                android:thumbTint="@color/accent_primary" />
+
+            <TextView
+                android:id="@+id/tvMode2OrigVolume"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Режим 2/3 — громкость оригинала (0% = выкл): 0%"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <SeekBar
+                android:id="@+id/sbMode2OrigVolume"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:focusable="true"
+                android:max="40"
+                android:progressTint="@color/accent_warning"
                 android:thumbTint="@color/accent_primary" />
 
             <TextView
@@ -265,9 +283,66 @@
                 android:background="@drawable/bg_tv_focusable"
                 android:focusable="true"
                 android:paddingHorizontal="16dp"
-                android:text="Проверить канал вывода (звук)"
+                android:text="Проверить канал (при Гр.МУЗ=0)"
                 android:textAllCaps="false"
                 android:textColor="@color/accent_primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Положение мини-шкал HUD на экране ТВ:"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <RadioGroup
+                android:id="@+id/rgHudCorner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rbHudBL"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="@color/accent_primary"
+                    android:focusable="true"
+                    android:text="Низ-лево"
+                    android:textColor="@color/text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rbHudBR"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="@color/accent_primary"
+                    android:focusable="true"
+                    android:text="Низ-право"
+                    android:textColor="@color/text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rbHudTL"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="@color/accent_primary"
+                    android:focusable="true"
+                    android:text="Верх-лево"
+                    android:textColor="@color/text_primary" />
+
+                <RadioButton
+                    android:id="@+id/rbHudTR"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:buttonTint="@color/accent_primary"
+                    android:focusable="true"
+                    android:text="Верх-право"
+                    android:textColor="@color/text_primary" />
+            </RadioGroup>
         </LinearLayout>
 
         <!-- LAN Companion Server card (Mode 3) -->

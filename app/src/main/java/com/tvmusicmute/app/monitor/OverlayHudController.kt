@@ -33,30 +33,21 @@ class OverlayHudController(private val context: Context) {
     private var pbSfx: ProgressBar? = null
     private var tvSfx: TextView? = null
     private var tvMeta: TextView? = null
+    private var currentCorner: Int = -1
 
-    fun show() {
+    fun show(corner: Int = 2) {
         mainHandler.post {
-            if (rootView != null) return@post
             if (!Settings.canDrawOverlays(context)) return@post
+            if (rootView != null) {
+                if (currentCorner != corner) {
+                    updateCorner(corner)
+                }
+                return@post
+            }
 
             try {
                 val view = LayoutInflater.from(context).inflate(R.layout.overlay_hud, null)
-                val density = context.resources.displayMetrics.density
-                val margin = (18 * density).toInt()
-
-                val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.TRANSLUCENT
-                ).apply {
-                    gravity = Gravity.TOP or Gravity.END
-                    x = margin
-                    y = margin
-                }
+                val params = createLayoutParams(corner)
 
                 tvBadge = view.findViewById(R.id.tvHudBadge)
                 pbMusic = view.findViewById(R.id.pbHudMusic)
@@ -69,9 +60,43 @@ class OverlayHudController(private val context: Context) {
 
                 wm.addView(view, params)
                 rootView = view
+                currentCorner = corner
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to show overlay HUD: ${e.message}")
             }
+        }
+    }
+
+    private fun updateCorner(corner: Int) {
+        val v = rootView ?: return
+        try {
+            wm.updateViewLayout(v, createLayoutParams(corner))
+            currentCorner = corner
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun createLayoutParams(corner: Int): WindowManager.LayoutParams {
+        val density = context.resources.displayMetrics.density
+        val margin = (18 * density).toInt()
+        val grav = when (corner) {
+            0 -> Gravity.TOP or Gravity.END
+            1 -> Gravity.TOP or Gravity.START
+            3 -> Gravity.BOTTOM or Gravity.END
+            else -> Gravity.BOTTOM or Gravity.START
+        }
+        return WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = grav
+            x = margin
+            y = margin
         }
     }
 
@@ -109,7 +134,12 @@ class OverlayHudController(private val context: Context) {
                 }
             }
 
-            tvMeta?.text = "Пик:${snap.peakLevel} • ${snap.rmsDb.toInt()} дБ • Плееры:${snap.activeMediaPlaybackCount} • Гр:${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}"
+            val outTag = if (snap.outputStreamLabel.isNotBlank()) {
+                " • ${snap.outputStreamLabel.take(1)}:${snap.outputStreamVolume}/${snap.outputStreamMaxVolume}"
+            } else {
+                ""
+            }
+            tvMeta?.text = "Пик:${snap.peakLevel} • ${snap.rmsDb.toInt()} дБ • Гр:${snap.musicStreamVolume}/${snap.musicStreamMaxVolume}$outTag"
         }
     }
 
@@ -117,6 +147,7 @@ class OverlayHudController(private val context: Context) {
         mainHandler.post {
             val v = rootView ?: return@post
             rootView = null
+            currentCorner = -1
             try {
                 wm.removeView(v)
             } catch (_: Exception) {

@@ -97,8 +97,8 @@ class VocalIsolatorDsp(sampleRate: Int) {
             inSide[pos] = side
 
             val sampleOut = outAccum[hopFill]
-            // Gentle soft limiter avoids harsh clipping during loud SFX
-            val limited = tanh((sampleOut * 1.15f).toDouble()).toFloat()
+            // Clean +6dB makeup gain with gentle soft limiter so isolated speech stays clearly audible
+            val limited = tanh((sampleOut * 2.1f).toDouble()).toFloat()
             val pcmSample = (limited.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
             output[outIdx++] = pcmSample
             output[outIdx++] = pcmSample

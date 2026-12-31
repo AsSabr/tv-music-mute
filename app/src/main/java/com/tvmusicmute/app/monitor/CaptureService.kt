@@ -190,7 +190,7 @@ class CaptureService : Service() {
 
         val settings = settingsStore.current
         if (settings.overlayHudEnabled && Settings.canDrawOverlays(this)) {
-            overlayHud.show()
+            overlayHud.show(settings.overlayCorner)
         } else {
             overlayHud.hide()
         }
@@ -307,16 +307,16 @@ class CaptureService : Service() {
                 val readShorts = record.read(buffer, 0, buffer.size)
                 val s = settingsStore.current
 
-                // Live toggle floating overlay HUD
+                // Live toggle / reposition floating overlay HUD
                 if (s.overlayHudEnabled != prevOverlayEnabled) {
                     prevOverlayEnabled = s.overlayHudEnabled
                     if (s.overlayHudEnabled && Settings.canDrawOverlays(this@CaptureService)) {
-                        overlayHud.show()
+                        overlayHud.show(s.overlayCorner)
                     } else {
                         overlayHud.hide()
                     }
                 } else if (s.overlayHudEnabled && Settings.canDrawOverlays(this@CaptureService)) {
-                    overlayHud.show()
+                    overlayHud.show(s.overlayCorner)
                 }
 
                 if (readShorts <= 0) {
@@ -435,9 +435,11 @@ class CaptureService : Service() {
                             }
                         }
 
-                        if (isSuppressingMusic) {
+                        if (volumeController.isInManualOverride()) {
+                            statusText = "Ручная громкость (автопауза на 8 сек)"
+                        } else if (isSuppressingMusic) {
                             val targetPct = if (speechDetected && s.speechOverlap == SpeechOverlapBehavior.SOFT_DUCK_SPEECH) {
-                                max(15, s.duckVolumePercent)
+                                max(45, s.duckVolumePercent)
                             } else {
                                 s.duckVolumePercent
                             }
@@ -466,8 +468,8 @@ class CaptureService : Service() {
                         val canSafelyMuteOriginal = trackReady && hasRecentSignal && outVol > 0
 
                         if (canSafelyMuteOriginal) {
-                            // Prefer setStreamVolume(0) so Android TV doesn't trigger global mute
-                            volumeController.applySuppression(0, preferStreamZero = true)
+                            // Apply user-chosen background floor (0% if channel is independent, or 15-40% if TV links volumes)
+                            volumeController.applySuppression(s.mode2OriginalPercent, preferStreamZero = true)
                             isSuppressingMusic = true
                             val processed = isolator.processStereoPcm16(
                                 input = buffer,
@@ -477,7 +479,11 @@ class CaptureService : Service() {
                                 speechProbability = result.speechProbability
                             )
                             outputPlayer?.writeStereoPcm16(processed, processed.size)
-                            statusText = getString(R.string.status_isolating_local)
+                            statusText = if (volumeController.isInManualOverride()) {
+                                "Ручная громкость (автопауза на 8 сек)"
+                            } else {
+                                getString(R.string.status_isolating_local)
+                            }
                         } else {
                             // SAFETY GUARD: never leave the entire TV silent!
                             volumeController.restore()
@@ -497,7 +503,7 @@ class CaptureService : Service() {
                         }
                         val trackReady = outputPlayer?.isPlaying() == true
                         if (lanReady && trackReady && hasRecentSignal && outVol > 0) {
-                            volumeController.applySuppression(0, preferStreamZero = true)
+                            volumeController.applySuppression(s.mode2OriginalPercent, preferStreamZero = true)
                             isSuppressingMusic = true
                             client.sendStereoPcm16(buffer, readFrames, chosenRate)
                             statusText = getString(R.string.status_isolating_lan)

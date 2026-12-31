@@ -126,15 +126,18 @@ class AudioOutputPlayer(
         }
 
         /**
-         * Plays a short two-tone test chime on [streamType] so the user can immediately verify
-         * whether Android TV routes that output channel to the built-in speakers.
+         * Plays a short two-tone test chime on [streamType] WHILE briefly setting STREAM_MUSIC to 0,
+         * then restores STREAM_MUSIC. This proves whether [streamType] truly works independently
+         * on this Android TV 14 device when Mode 2 mutes STREAM_MUSIC!
          */
         fun playTestChime(context: Context, streamType: OutputStreamType, onDone: (String) -> Unit) {
             Thread {
+                val am = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val savedMusic = am.getStreamVolume(AudioManager.STREAM_MUSIC)
                 val (vol, maxVol) = getStreamVolumePair(context, streamType)
                 val label = streamLabel(streamType)
                 val sampleRate = 48000
-                val durationMs = 600
+                val durationMs = 700
                 val totalFrames = sampleRate * durationMs / 1000
                 val pcm = ShortArray(totalFrames * 2)
                 for (i in 0 until totalFrames) {
@@ -144,16 +147,25 @@ class AudioOutputPlayer(
                         i > totalFrames - 1200 -> (totalFrames - i) / 1200.0
                         else -> 1.0
                     }
-                    val v = (sin(2.0 * PI * freq * i / sampleRate) * 0.45 * env * 32767.0)
+                    val v = (sin(2.0 * PI * freq * i / sampleRate) * 0.65 * env * 32767.0)
                         .toInt()
                         .toShort()
                     pcm[i * 2] = v
                     pcm[i * 2 + 1] = v
                 }
 
+                var loweredMusic = false
                 val (usage, contentType) = usageAndContent(streamType)
                 var track: AudioTrack? = null
                 try {
+                    if (savedMusic > 0) {
+                        try {
+                            am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                            loweredMusic = true
+                        } catch (_: Exception) {
+                        }
+                    }
+
                     track = AudioTrack.Builder()
                         .setAudioAttributes(
                             AudioAttributes.Builder()
@@ -175,8 +187,10 @@ class AudioOutputPlayer(
                     track.write(pcm, 0, pcm.size)
                     track.setVolume(1.0f)
                     track.play()
-                    Thread.sleep(durationMs + 150L)
-                    onDone("$label: сигнал отправлен (громкость $vol/$maxVol)")
+                    Thread.sleep(durationMs + 180L)
+                    val afterVol = getStreamVolumePair(context, streamType).first
+                    val muteNote = if (loweredMusic) "при Гр.МУЗ=0" else "обычный"
+                    onDone("$label ($muteNote): до=$vol/$maxVol, во время=$afterVol/$maxVol")
                 } catch (e: Exception) {
                     onDone("$label: ошибка (${e.message})")
                 } finally {
@@ -187,6 +201,12 @@ class AudioOutputPlayer(
                     try {
                         track?.release()
                     } catch (_: Exception) {
+                    }
+                    if (loweredMusic) {
+                        try {
+                            am.setStreamVolume(AudioManager.STREAM_MUSIC, savedMusic, 0)
+                        } catch (_: Exception) {
+                        }
                     }
                 }
             }.start()
